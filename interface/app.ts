@@ -1,3 +1,4 @@
+import os from "os";
 import express from "express";
 import cors from "cors";
 import helmet from "helmet";
@@ -18,6 +19,11 @@ import {
 
 const app = express();
 
+// Confiar en el primer proxy inverso (AWS ALB) para headers X-Forwarded-* y rate-limit
+app.set("trust proxy", 1);
+
+const INSTANCE_ID = process.env.INSTANCE_NAME ?? os.hostname();
+
 // ── Middlewares globales ───────────────────────────────────────────────────
 app.use(helmet());
 
@@ -35,9 +41,24 @@ app.use(
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
-// ── Health check ──────────────────────────────────────────────────────────
+// ── Rutas de estado y health check ────────────────────────────────────────
+app.get("/", (_req, res) => {
+  res.json({
+    service: "chivas-rumberas-backend",
+    status: "running",
+    instance: INSTANCE_ID,
+    timestamp: new Date().toISOString(),
+  });
+});
+
 app.get("/health", (_req, res) => {
-  res.json({ status: "ok", timestamp: new Date().toISOString() });
+  res.json({
+    status: "ok",
+    service: "chivas-rumberas-backend",
+    instance: INSTANCE_ID,
+    uptimeSeconds: Math.floor(process.uptime()),
+    timestamp: new Date().toISOString(),
+  });
 });
 
 // ── Rutas ─────────────────────────────────────────────────────────────────
